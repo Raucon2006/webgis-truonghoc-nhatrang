@@ -258,10 +258,20 @@ function accessInfo(marker) {
     return { dist: dist, text: '🔴 <b>Khá xa (>2,5km)</b>', color: '#dc2626', filter: 'grayscale(50%)', opacity: '0.65' };
 }
 
+/* Tìm phường/xã chứa một điểm (dùng lớp ranh giới + point-in-polygon) */
+function wardOfPoint(latlng) {
+    var found = '';
+    layer_NhaTrang_KetQua_0.eachLayer(function(l) {
+        if (!found && isPointInWard(latlng, l.feature)) found = l.feature.properties['NAME_3'] || '';
+    });
+    return found || 'Không rõ';
+}
+
 function schoolDetailHtml(p, a) {
     return '<div style="min-width:210px;">' +
         '<h4 style="margin:0 0 6px 0; color:#1e293b; border-bottom:2px solid #2563eb; padding-bottom:4px;">' + (p['name'] || 'Trường học') + '</h4>' +
         '<div style="font-size:12.5px; margin-bottom:4px;"><b>Cấp học:</b> ' + (p['CapHoc'] || 'Chưa cập nhật') + '</div>' +
+        '<div style="font-size:12.5px; margin-bottom:4px;"><b>Phường / Xã:</b> ' + p.__ward + '</div>' +
         '<div style="font-size:12.5px; margin-bottom:4px;"><b>Trạng thái:</b> ' + a.text + '</div>' +
         '<div style="font-size:13px; background:#f1f5f9; padding:6px 8px; border-radius:5px; margin-top:6px;">' +
             '📍 Cách <b>' + currentOrigin.label + '</b>: <b style="color:' + a.color + '; font-size:14px;">' + formatDistance(a.dist) + '</b></div></div>';
@@ -270,7 +280,9 @@ function schoolDetailHtml(p, a) {
 /* Gắn popup và sự kiện click cho một trường (chỉ gắn một lần khi tạo marker) */
 function bindSchool(feature, layer) {
     layer.bindPopup(function() {
-        return currentOrigin ? schoolDetailHtml(feature.properties, accessInfo(layer)) : popupHTML(feature.properties, SCHOOL_FIELDS);
+        var ward = wardOfPoint(layer.getLatLng());
+        if (!currentOrigin) return popupHTML(feature.properties, SCHOOL_FIELDS, '<tr><th scope="row" style="text-align:left; padding-right:8px;">Phường / Xã</th><td>' + ward + '</td></tr>');
+        return schoolDetailHtml(Object.assign({}, feature.properties, { __ward: ward }), accessInfo(layer));
     }, { maxHeight: 400 });
     layer.off('click').on('click', function() {
         if (isPickingCoord) return;
